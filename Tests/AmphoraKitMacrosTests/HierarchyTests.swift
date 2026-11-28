@@ -228,4 +228,18 @@ struct HierarchyTests {
         #expect(HierarchyDynamicAsset.Columns.provider.key == "a_provider")
         #expect(HierarchyLens.mount.key == "a_mount")
     }
+
+    @Test("an object created through a parent's metatype is of the dynamic type")
+    func creationThroughParentMetatype() throws {
+        let database = try makeDatabase()
+        let context = database.viewContext
+        let lensType: HierarchyDynamicAsset.Type = HierarchyLens.self
+        let created = try lensType.create(id: "lens-created", in: context)
+        #expect(created is HierarchyLens)
+        #expect(created.entity.name == "HierarchyLens")
+        let fetched = try lensType.fetchOrCreate(id: "lens-fetched-or-created", in: context)
+        #expect(fetched is HierarchyLens)
+        let brandType: HierarchyAsset.Type = HierarchyBrand.self
+        #expect(try brandType.create(id: "brand-created", in: context) is HierarchyBrand)
+    }
 }

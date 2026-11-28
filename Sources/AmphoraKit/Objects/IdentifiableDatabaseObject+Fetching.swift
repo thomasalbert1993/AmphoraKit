@@ -82,7 +82,9 @@ extension IdentifiableDatabaseObject {
         // Inserted and set up on the context's queue, safe from any thread.
         nonisolated(unsafe) let storedID: Any = id
         return context.nsContext.performAndWait {
-            let object = Self(context: context)
+            // By the entity of `self`, the dynamic type: called through a metatype
+            // (`let type: Entry.Type = GearEntry.self`), `Self(context:)` would insert the parent.
+            let object = NSEntityDescription.insertNewObject(forEntityName: entityName, into: context.nsContext) as! Self
             object.setValue(storedID, forKey: idKey)
             object.didCreate()
             return object
