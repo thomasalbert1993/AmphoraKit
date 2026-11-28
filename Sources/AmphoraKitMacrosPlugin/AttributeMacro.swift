@@ -33,6 +33,11 @@ public struct RelationshipMacro: AccessorMacro {
 /// so a `default: Kind.note` naming a nested type would be a circular reference.
 enum StorageExpansion {
 
+    /// The call telling an `AccessObserving` entity its column `name` is read.
+    static func willAccess(_ name: String) -> String {
+        "AmphoraKit.StoredAccessor.willAccess(self, \\Columns.Type.\(name))"
+    }
+
     static func accessors(
         of node: AttributeSyntax,
         _ declaration: some DeclSyntaxProtocol,
@@ -79,10 +84,15 @@ enum StorageExpansion {
             }
             write = "AmphoraKit.StoredAccessor.write(newValue)"
         }
+        // An `AccessObserving` entity is told of the read, picked by overload resolution too;
+        // a hand-written `Columns` may lack the column.
+        let getter = annotation.enclosingClassDeclaresColumns(in: context)
+            ? read
+            : "\(StorageExpansion.willAccess(annotation.domainName))\nreturn \(read)"
         var accessors: [AccessorDeclSyntax] = [
             """
             get {
-                \(raw: read)
+                \(raw: getter)
             }
             """
         ]

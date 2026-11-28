@@ -278,17 +278,20 @@ final class EntityMacroTests: XCTestCase {
 
                 /// The value of `a_text`.
                 public var text: String {
-                    a_text
+                    AmphoraKit.StoredAccessor.willAccess(self, \\Columns.Type .text)
+                    return a_text
                 }
 
                 /// The value of `r_cue`, `nil` when it is a zombie or filtered out.
                 public var cue: Cue? {
-                    AmphoraKit.StoredAccessor.read(r_cue)
+                    AmphoraKit.StoredAccessor.willAccess(self, \\Columns.Type .cue)
+                    return AmphoraKit.StoredAccessor.read(r_cue)
                 }
 
                 /// The objects of `r_tags`, zombies and filtered out objects removed.
                 public var tags: [Tag] {
-                    AmphoraKit.StoredAccessor.read(r_tags)
+                    AmphoraKit.StoredAccessor.willAccess(self, \\Columns.Type .tags)
+                    return AmphoraKit.StoredAccessor.read(r_tags)
                 }
             }
             """,
@@ -735,12 +738,14 @@ final class EntityMacroTests: XCTestCase {
 
                 /// The value of `a_id`.
                 public var id: String {
-                    a_id
+                    AmphoraKit.StoredAccessor.willAccess(self, \\Columns.Type .id)
+                    return a_id
                 }
 
                 /// The value of `a_name`.
                 public var name: String {
-                    a_name
+                    AmphoraKit.StoredAccessor.willAccess(self, \\Columns.Type .name)
+                    return a_name
                 }
             }
             """,
@@ -936,12 +941,14 @@ final class EntityMacroTests: XCTestCase {
 
                 /// The value of `a_mount`.
                 var mount: String {
-                    a_mount
+                    AmphoraKit.StoredAccessor.willAccess(self, \\Columns.Type .mount)
+                    return a_mount
                 }
 
                 /// The value of `r_brand`, `nil` when it is a zombie or filtered out.
                 var brand: Brand? {
-                    AmphoraKit.StoredAccessor.read(r_brand)
+                    AmphoraKit.StoredAccessor.willAccess(self, \\Columns.Type .brand)
+                    return AmphoraKit.StoredAccessor.read(r_brand)
                 }
             }
             """,

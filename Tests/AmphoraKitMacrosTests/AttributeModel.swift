@@ -299,10 +299,10 @@ extension Shot: Comparable {
     }
 }
 
-/// A reel of shots.
+/// A reel of shots, recording the columns its accessors read.
 @objc(AmphoraKitReel)
 @Entity(attributePrefix: "a_", relationshipPrefix: "r_")
-final class Reel: NSManagedObject, IdentifiableDatabaseObject {
+final class Reel: NSManagedObject, IdentifiableDatabaseObject, AccessObserving {
 
     typealias Schema = AttributeSchema
 
@@ -316,6 +316,13 @@ final class Reel: NSManagedObject, IdentifiableDatabaseObject {
 
     /// The shots in reel order, zombies removed.
     @Relationship(.sorted) var shots: [Shot]
+
+    /// The columns read through the accessors, in order.
+    var accessedColumns: [PartialKeyPath<Columns.Type>] = []
+
+    func willAccess(_ column: PartialKeyPath<Columns.Type>) {
+        accessedColumns.append(column)
+    }
 }
 
 /// A take whose storage is private to its class body: everything else reads `stored`.

@@ -31,7 +31,8 @@ final class AttributeMacroTests: XCTestCase {
                 /// The position.
                 var order: Int {
                     get {
-                        AmphoraKit.StoredAccessor.read(self.a_sortOrder)
+                        AmphoraKit.StoredAccessor.willAccess(self, \\Columns.Type .order)
+                        return AmphoraKit.StoredAccessor.read(self.a_sortOrder)
                     }
                     set {
                         self.a_sortOrder = AmphoraKit.StoredAccessor.write(newValue)
@@ -39,17 +40,20 @@ final class AttributeMacroTests: XCTestCase {
                 }
                 var kind: Kind {
                     get {
-                        AmphoraKit.StoredAccessor.read(self.a_kind, default: Kind.wide)
+                        AmphoraKit.StoredAccessor.willAccess(self, \\Columns.Type .kind)
+                        return AmphoraKit.StoredAccessor.read(self.a_kind, default: Kind.wide)
                     }
                 }
                 var reel: Reel? {
                     get {
-                        AmphoraKit.StoredAccessor.read(self.r_reel)
+                        AmphoraKit.StoredAccessor.willAccess(self, \\Columns.Type .reel)
+                        return AmphoraKit.StoredAccessor.read(self.r_reel)
                     }
                 }
                 var takes: [Take] {
                     get {
-                        AmphoraKit.StoredAccessor.read(self.r_takes)
+                        AmphoraKit.StoredAccessor.willAccess(self, \\Columns.Type .takes)
+                        return AmphoraKit.StoredAccessor.read(self.r_takes)
                     }
                 }
 

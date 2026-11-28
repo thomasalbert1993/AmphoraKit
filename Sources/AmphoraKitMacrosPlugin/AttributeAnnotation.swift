@@ -132,6 +132,19 @@ struct AttributeAnnotation {
         return nil
     }
 
+    /// Whether the enclosing class declares its own `Columns`, which `@Entity` then doesn't
+    /// generate: it may lack the property's column.
+    func enclosingClassDeclaresColumns(in context: some MacroExpansionContext) -> Bool {
+        for enclosing in context.lexicalContext {
+            if let classDecl = enclosing.as(ClassDeclSyntax.self) {
+                return classDecl.memberBlock.members.contains {
+                    $0.decl.asProtocol(NamedDeclSyntax.self)?.name.text == "Columns"
+                }
+            }
+        }
+        return false
+    }
+
     /// The storage name, the prefixes read from the `@Entity` of the enclosing class.
     func storageName(in context: some MacroExpansionContext) -> String? {
         let arguments = enclosingEntity(in: context)?.labeledArguments ?? []

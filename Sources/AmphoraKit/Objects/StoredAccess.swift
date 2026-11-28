@@ -45,6 +45,19 @@ public enum AttributeComparability: Sendable {
 /// identity, raw value, `StorageConvertible` storage, zombie-safe relationship.
 public enum StoredAccessor {
 
+    // MARK: Observing
+
+    /// An entity that doesn't observe its accessors: nothing to do.
+    @inlinable
+    public static func willAccess<T: DatabaseObject, Columns>(_ object: T, _ column: PartialKeyPath<Columns>) {
+    }
+
+    /// An `AccessObserving` entity, told of the column read.
+    @inlinable
+    public static func willAccess<T: AccessObserving>(_ object: T, _ column: PartialKeyPath<T.Columns.Type>) {
+        object.willAccess(column)
+    }
+
     // MARK: Reading
 
     /// Same type on both sides.

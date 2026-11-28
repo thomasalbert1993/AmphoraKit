@@ -889,9 +889,13 @@ struct EntityModel {
             defaultDoc = "/// The objects of `\(property.storageName)`, zombies and filtered out objects removed.\n"
         }
         let docLines = property.docCommentLines.isEmpty ? defaultDoc : doc(property.docCommentLines, indent: "")
+        // An `AccessObserving` entity is told of the read; a hand-written `Columns` may lack the column.
+        let getter = handWrittenTypes.contains("Columns")
+            ? body
+            : "\(StorageExpansion.willAccess(property.domainName))\n    return \(body)"
         return DeclSyntax(stringLiteral: """
         \(docLines)\(access)var \(property.domainName): \(type) {
-            \(body)
+            \(getter)
         }
         """)
     }

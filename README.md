@@ -225,6 +225,27 @@ the accessors live in extensions it can't see.
 Without the macros, write `Query` and `Sort` by hand: a struct conforming to `DatabaseQuery` or
 `DatabaseSort` with one static per attribute. `AmphoraKitTestSupport/TestModel.swift` shows both.
 
+### Observing the reads
+
+An entity conforming to `AccessObserving` is told before one of its accessors reads its column,
+the column named by its key path into `Columns`: a placeholder can refresh itself when a field
+it hasn't loaded is read.
+
+```swift
+func willAccess(_ column: PartialKeyPath<Columns.Type>) {
+    switch column {
+    case \.firstName, \.lastName:
+        if isPlaceholder { refresh() }
+    default:
+        break
+    }
+}
+```
+
+The call is picked at compile time, so an entity that doesn't conform pays nothing. Reads
+through `stored`, the queries and the setters aren't observed. A sub-entity's accessors name its
+own `Columns`, so they don't reach a hook its parent declares.
+
 ### One prefix for both
 
 ```swift

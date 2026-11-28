@@ -423,4 +423,27 @@ struct AttributeRuntimeTests {
         #expect(key(\.reel, of: Shot.self) == "r_reel")
         #expect(key(\.shots, of: Reel.self) == "r_shots")
     }
+
+    @Test("An AccessObserving entity is told of the columns its accessors read, not of the writes nor of stored")
+    func accessObserving() throws {
+        let database = try makeDatabase()
+        let context = database.viewContext
+        let reel = Reel(context: context)
+        reel.update(with: [.id("r1")])
+        reel.title = "Day 1"
+        _ = reel.stored.title
+        #expect(reel.accessedColumns.isEmpty)
+
+        _ = reel.title
+        _ = reel.shots
+        #expect(reel.accessedColumns == [\.title, \.shots])
+
+        let matched = reel.accessedColumns.map { column in
+            switch column {
+            case \.title: "title"
+            default: "other"
+            }
+        }
+        #expect(matched == ["title", "other"])
+    }
 }
