@@ -130,16 +130,20 @@ public struct DatabaseContext<Schema: DatabaseSchema>: Sendable, Equatable {
         nonmutating set { nsContext.stalenessInterval = newValue }
     }
 
-    /// The merge policy.
+    /// The merge policy: `custom` for any policy other than the predefined ones.
     public var mergePolicy: DatabaseConfiguration.MergePolicy? {
         get {
-            switch nsContext.mergePolicy as? NSMergePolicy {
-                case NSMergePolicy.error?: return .error
-                case NSMergePolicy.mergeByPropertyStoreTrump?: return .propertyStoreTrump
-                case NSMergePolicy.mergeByPropertyObjectTrump?: return .propertyObjectTrump
-                case NSMergePolicy.overwrite?: return .overwrite
-                case NSMergePolicy.rollback?: return .rollback
-                default: return nil
+            guard let policy = nsContext.mergePolicy as? NSMergePolicy else {
+                return nil
+            }
+            // By identity: a subclass built on a predefined merge type is still a custom policy.
+            switch policy {
+                case let policy where policy === NSMergePolicy.error: return .error
+                case let policy where policy === NSMergePolicy.mergeByPropertyStoreTrump: return .propertyStoreTrump
+                case let policy where policy === NSMergePolicy.mergeByPropertyObjectTrump: return .propertyObjectTrump
+                case let policy where policy === NSMergePolicy.overwrite: return .overwrite
+                case let policy where policy === NSMergePolicy.rollback: return .rollback
+                default: return .custom(policy)
             }
         }
         nonmutating set {

@@ -20,12 +20,21 @@ public struct DatabaseConfiguration: Sendable {
     }
 
     /// The merge policy of a context, as a value.
-    public enum MergePolicy: Sendable, Hashable {
+    ///
+    /// `@unchecked Sendable` for `custom`: `NSMergePolicy` isn't `Sendable`, yet the instance is
+    /// shared by every context it is given to, as the predefined policies are — it must hold no
+    /// mutable state.
+    public enum MergePolicy: @unchecked Sendable, Hashable {
         case error
         case propertyStoreTrump
         case propertyObjectTrump
         case overwrite
         case rollback
+
+        /// A policy of its own, usually an `NSMergePolicy` subclass overriding
+        /// `resolve(constraintConflicts:)` or `resolve(optimisticLockingConflicts:)`. Stateless:
+        /// the instance is shared by every context.
+        case custom(NSMergePolicy)
 
         var nsMergePolicy: NSMergePolicy {
             switch self {
@@ -34,6 +43,7 @@ public struct DatabaseConfiguration: Sendable {
                 case .propertyObjectTrump: return NSMergePolicy.mergeByPropertyObjectTrump
                 case .overwrite: return NSMergePolicy.overwrite
                 case .rollback: return NSMergePolicy.rollback
+                case .custom(let policy): return policy
             }
         }
     }
