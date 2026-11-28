@@ -86,9 +86,20 @@ enum StorageExpansion {
         }
         // An `AccessObserving` entity is told of the read, picked by overload resolution too;
         // a hand-written `Columns` may lack the column.
-        let getter = annotation.enclosingClassDeclaresColumns(in: context)
-            ? read
-            : "\(StorageExpansion.willAccess(annotation.domainName))\nreturn \(read)"
+        var statements: [String] = []
+        if !annotation.enclosingClassDeclaresColumns(in: context) {
+            statements.append(StorageExpansion.willAccess(annotation.domainName))
+        }
+        if let keyPath = annotation.throughKeyPath, let targetsType = annotation.throughTargetsType {
+            // The targets typed, the filter is picked from the root's conformances; their
+            // property is then read and cast to the exposed type.
+            statements.append("let targets: \(targetsType) = \(read)")
+            statements.append("return AmphoraKit.StoredAccessor.read(targets, through: \(keyPath))")
+        }
+        else {
+            statements.append(statements.isEmpty ? read : "return \(read)")
+        }
+        let getter = statements.joined(separator: "\n")
         var accessors: [AccessorDeclSyntax] = [
             """
             get {

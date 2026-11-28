@@ -144,6 +144,12 @@ final class Note: NSManagedObject, IdentifiableDatabaseObject {
 - A to-many relationship reads in no particular order, like the set Core Data keeps;
   `@Relationship(.sorted)` sorts it by the target's `Comparable` conformance (a compile error
   without one).
+- A relationship can be read through a property of its target:
+  `@Relationship("r_position", through: \Link.asset) var position: Position?` stores
+  `r_position: Link?`, reads the link like any relationship, then its `asset` cast to `Position`
+  (`nil` when it isn't one, left out of a to-many). The queries, assignments and `stored` are
+  typed by the link: `.position(.id("x"))`. Read-only, without `.sorted`: writes go through the
+  storage.
 - The storage name is the property name behind the entity's prefix, unless given. It stays
   `internal` (or `public`/`package` like the property): `#keyPath` and the key-value APIs reach it.
 - Without `storeAs:`, a type Core Data stores as is keeps its type, and any other names

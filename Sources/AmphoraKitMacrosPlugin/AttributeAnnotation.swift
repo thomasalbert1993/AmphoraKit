@@ -43,6 +43,12 @@ struct AttributeAnnotation {
     /// Whether an attribute is declared `.opaque`: `@Entity` gives it no equality, sort or field.
     let isOpaque: Bool
 
+    /// The key path a relationship reads through, `\AssetLink.asset`.
+    let throughKeyPath: ExprSyntax?
+
+    /// The root of `throughKeyPath`, `AssetLink`: the target the column holds.
+    let throughRoot: TypeSyntax?
+
     /// The documentation of the declaration.
     let docCommentLines: [String]
 
@@ -60,6 +66,8 @@ struct AttributeAnnotation {
         case relationshipType
         case missingStorageName
         case coderWithDefault
+        case throughWithoutRoot
+        case throughSorted
 
         func diagnostic(_ macro: String) -> MacroDiagnostic {
             switch self {
@@ -72,6 +80,8 @@ struct AttributeAnnotation {
             case .relationshipType: MacroDiagnostic("relationshipType", "'@Relationship' expects 'Target?' for a to-one relationship or '[Target]' for a to-many one")
             case .missingStorageName: MacroDiagnostic("missingStorageName", "'@\(macro)' needs a storage name, or a prefix on the enclosing '@Entity': the storage can't share the property's name")
             case .coderWithDefault: MacroDiagnostic("coderWithDefault", "'@\(macro)' takes a coder or a default, not both: the coder's decode decides the fallback")
+            case .throughWithoutRoot: MacroDiagnostic("throughWithoutRoot", "'@\(macro)' needs the root of the 'through:' key path, '\\Target.property': it types the column")
+            case .throughSorted: MacroDiagnostic("throughSorted", "'@\(macro)' can't sort a relationship read 'through:' a key path: sort the exposed values")
             }
         }
     }
@@ -104,6 +114,15 @@ struct AttributeAnnotation {
         self.isReadWrite = arguments.argument(labeled: "access")?.trimmedDescription.hasSuffix("readWrite") ?? false
         self.docCommentLines = variable.docCommentLines
         self.accessPrefix = variable.modifiers.generatedAccessPrefix
+        if let through = arguments.argument(labeled: "through") {
+            guard let root = through.as(KeyPathExprSyntax.self)?.root else { throw .throughWithoutRoot }
+            self.throughKeyPath = through.trimmed
+            self.throughRoot = root.trimmed
+        }
+        else {
+            self.throughKeyPath = nil
+            self.throughRoot = nil
+        }
 
         if role == .relationship, type.arrayElementType == nil, type.optionalWrappedType == nil {
             throw .relationshipType
@@ -111,6 +130,16 @@ struct AttributeAnnotation {
         if coder != nil, defaultValue != nil {
             throw .coderWithDefault
         }
+        if throughRoot != nil, isSorted {
+            throw .throughSorted
+        }
+    }
+
+    /// The type a relationship read `through:` a key path reads its targets as, before their
+    /// property: `[AssetLink]` for a to-many, `AssetLink?` for a to-one.
+    var throughTargetsType: String? {
+        guard let throughRoot else { return nil }
+        return exposedType.arrayElementType != nil ? "[\(throughRoot.trimmedDescription)]" : "\(throughRoot.trimmedDescription)?"
     }
 
     /// The storage name: the explicit one, or the property name behind the entity's prefix.
@@ -173,6 +202,10 @@ struct AttributeAnnotation {
             }
             return Self.inferredStorageType(of: exposedType)
         case .relationship:
+            // Read through a key path, the column holds its root.
+            if let throughRoot {
+                return exposedType.arrayElementType != nil ? "Set<\(throughRoot.trimmedDescription)>" : "\(throughRoot.trimmedDescription)?"
+            }
             if let element = exposedType.arrayElementType {
                 return "Set<\(element.trimmedDescription)>"
             }

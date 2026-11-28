@@ -215,3 +215,28 @@ public macro Relationship(_ filter: RelationshipFilter, _ name: String? = nil, a
 /// Declares a to-many relationship read in order and unfiltered. See `Relationship(_:access:)`.
 @attached(accessor)
 public macro Relationship(_ order: RelationshipOrder, _ filter: RelationshipFilter, _ name: String? = nil, access: StoredAccess = .readonly) = #externalMacro(module: "AmphoraKitMacrosPlugin", type: "RelationshipMacro")
+
+/// Declares a relationship read through a property of its target: the column holds the key
+/// path's root, the property exposes what the root's property holds, cast to its type.
+///
+/// ```swift
+/// @Relationship("r_position", through: \AssetLink.asset) var position: CrewPosition?  // @NSManaged var r_position: AssetLink?
+/// @Relationship(through: \AssetLink.asset) var rentals: [RentalHouse]                  // @NSManaged var r_rentals: Set<AssetLink>
+/// ```
+///
+/// The targets are read like any relationship's — zombies, soft-deleted and filtered out objects
+/// removed — before their property is; a value that isn't of the exposed type reads `nil`, or is
+/// left out of a to-many. `@Entity` types the queries, assignments and columns by the root:
+/// `.position(.id("x"))`, and `stored.position` is the `AssetLink`.
+///
+/// Read-only: going from the exposed value back to the root may need a context and fail, so
+/// writes go through the storage or `update(with:)`. The key path needs its root
+/// (`\AssetLink.asset`): the macro reads the column's type from it.
+///
+@attached(accessor)
+public macro Relationship<Root, Value>(_ name: String? = nil, through keyPath: KeyPath<Root, Value>) = #externalMacro(module: "AmphoraKitMacrosPlugin", type: "RelationshipMacro")
+
+/// Declares a relationship read through a property of its target, the targets read unfiltered.
+/// See `Relationship(_:through:)`.
+@attached(accessor)
+public macro Relationship<Root, Value>(_ filter: RelationshipFilter, _ name: String? = nil, through keyPath: KeyPath<Root, Value>) = #externalMacro(module: "AmphoraKitMacrosPlugin", type: "RelationshipMacro")

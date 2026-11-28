@@ -242,6 +242,20 @@ public enum StoredAccessor {
         objects.removingZombies().sorted()
     }
 
+    /// A to-one relationship read through a property of its target, already read zombie-safe:
+    /// the property's value cast to the exposed type, `nil` when it isn't one.
+    @inlinable
+    public static func read<Root, Value, Exposed>(_ target: Root?, through keyPath: KeyPath<Root, Value>) -> Exposed? {
+        target.flatMap { $0[keyPath: keyPath] as? Exposed }
+    }
+
+    /// A to-many relationship read through a property of its targets, already read zombie-safe:
+    /// the properties' values cast to the exposed type, the others left out.
+    @inlinable
+    public static func read<Root, Value, Exposed>(_ targets: [Root], through keyPath: KeyPath<Root, Value>) -> [Exposed] {
+        targets.compactMap { $0[keyPath: keyPath] as? Exposed }
+    }
+
     /// A type both `RawRepresentable` and `StorageConvertible` is stored by its storage: the raw
     /// value is its display form.
     @inlinable

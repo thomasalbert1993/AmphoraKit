@@ -434,6 +434,65 @@ final class AttributeMacroTests: XCTestCase {
         )
     }
 
+    func testRelationshipThroughAKeyPathReadsItsTargetsThenTheirProperty() {
+        // `@Entity` left unexpanded: only the accessors are checked here.
+        assertMacroExpansion(
+            #"""
+            @Entity(relationshipPrefix: "r_")
+            final class Clip: NSManagedObject {
+                @Relationship("r_link", through: \Link.asset) var position: Position?
+                @Relationship(.unfiltered, through: \Link.asset) var rentals: [Rental]
+            }
+            """#,
+            expandedSource: #"""
+            @Entity(relationshipPrefix: "r_")
+            final class Clip: NSManagedObject {
+                var position: Position? {
+                    get {
+                        AmphoraKit.StoredAccessor.willAccess(self, \Columns.Type .position)
+                        let targets: Link? = AmphoraKit.StoredAccessor.read(self.r_link)
+                        return AmphoraKit.StoredAccessor.read(targets, through: \Link.asset)
+                    }
+                }
+                var rentals: [Rental] {
+                    get {
+                        AmphoraKit.StoredAccessor.willAccess(self, \Columns.Type .rentals)
+                        let targets: [Link] = AmphoraKit.StoredAccessor.readUnfiltered(self.r_rentals)
+                        return AmphoraKit.StoredAccessor.read(targets, through: \Link.asset)
+                    }
+                }
+            }
+            """#,
+            macros: ["Relationship": RelationshipMacro.self],
+            indentationWidth: .spaces(4)
+        )
+    }
+
+    func testRelationshipThroughAKeyPathIsStoredAndQueriedByItsRoot() throws {
+        let source = Parser.parse(source: #"""
+            @Entity(relationshipPrefix: "r_")
+            final class Clip: NSManagedObject {
+                @Relationship("r_link", through: \Link.asset) var position: Position?
+                @Relationship(through: \Link.asset) var rentals: [Rental]
+            }
+            """#)
+        let classDecl = try XCTUnwrap(source.statements.first?.item.as(ClassDeclSyntax.self))
+        let attribute = try XCTUnwrap(classDecl.attributes.first?.as(AttributeSyntax.self))
+        let members = try EntityMacro.expansion(of: attribute, providingMembersOf: classDecl, conformingTo: [], in: BasicMacroExpansionContext())
+            .map(\.trimmedDescription)
+        let code = members.joined(separator: "\n")
+
+        XCTAssertTrue(code.contains("@NSManaged var r_link: Link?"))
+        XCTAssertTrue(code.contains("@NSManaged var r_rentals: Set<Link>"))
+        XCTAssertTrue(code.contains("static func position(_ match: AmphoraKit.Match<Link?>) -> Query"))
+        XCTAssertTrue(code.contains("static func position(_ query: Link.Query) -> Query"))
+        XCTAssertTrue(code.contains("static func position(_ target: Link?) -> Assignment"))
+        XCTAssertTrue(code.contains("var position: Link?"))
+        XCTAssertTrue(code.contains("var rentals: Set<Link>"))
+        XCTAssertFalse(code.contains("Position.Query"))
+        XCTAssertFalse(code.contains("Set<Rental>"))
+    }
+
     func testCoderAndDefaultAreExclusive() {
         assertMacroExpansion(
             """

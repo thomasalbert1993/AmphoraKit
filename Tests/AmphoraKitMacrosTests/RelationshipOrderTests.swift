@@ -46,4 +46,20 @@ final class RelationshipOrderTests: XCTestCase {
         XCTAssertEqual(all.explicitStorageName, "r_cues")
         XCTAssertTrue(all.isReadWrite)
     }
+
+    func testRelationshipThroughAKeyPathNeedsItsRootAndNoOrder() throws {
+        let toOne = try annotation(#"@Relationship(through: \Link.asset) var position: Position?"#)
+        XCTAssertEqual(toOne.storageType, "Link?")
+        XCTAssertEqual(toOne.throughTargetsType, "Link?")
+        let toMany = try annotation(#"@Relationship(through: \Link.asset) var rentals: [Rental]"#)
+        XCTAssertEqual(toMany.storageType, "Set<Link>")
+        XCTAssertEqual(toMany.throughTargetsType, "[Link]")
+
+        XCTAssertThrowsError(try annotation(#"@Relationship(through: \.asset) var position: Position?"#)) { error in
+            guard case .throughWithoutRoot = error as? AttributeAnnotation.Failure else { return XCTFail("\(error)") }
+        }
+        XCTAssertThrowsError(try annotation(#"@Relationship(.sorted, through: \Link.asset) var rentals: [Rental]"#)) { error in
+            guard case .throughSorted = error as? AttributeAnnotation.Failure else { return XCTFail("\(error)") }
+        }
+    }
 }

@@ -446,4 +446,41 @@ struct AttributeRuntimeTests {
         }
         #expect(matched == ["title", "other"])
     }
+
+    @Test("A relationship read through a key path exposes its targets' property, cast to its type, queried by its targets")
+    func relationshipThroughKeyPath() throws {
+        let database = try makeDatabase()
+        let context = database.viewContext
+        let reel = Reel(context: context)
+        reel.update(with: [.id("r1")])
+        let shot = Shot(context: context)
+        shot.a_id = "s1"
+        shot.reel = reel
+        let emptyReel = Reel(context: context)
+        emptyReel.update(with: [.id("r2")])
+        let clip = Clip(context: context)
+        clip.id = "c1"
+        #expect(clip.leadShot == nil)
+        #expect(clip.leadShots.isEmpty)
+
+        clip.point(at: reel, spare: reel, reels: [reel, emptyReel])
+        try context.save()
+
+        #expect(clip.leadShot === shot)
+        // The lead is a shot, not a take: the cast fails, the value reads nil.
+        #expect(clip.spareTake == nil)
+        // The empty reel has no lead: left out.
+        #expect(clip.leadShots.map(\.id) == ["s1"])
+
+        // The queries, columns and stored values are typed by the column's target, the reel.
+        #expect(try Clip.fetch(matching: .leadShot(.id("r1")), in: context).map(\.id) == ["c1"])
+        #expect(try Clip.fetch(matching: .leadShot(.id("r2")), in: context).isEmpty)
+        #expect(clip.stored.leadShot === reel)
+        #expect(clip.stored.leadShots == [reel, emptyReel])
+
+        // A deleted target reads like any relationship's: a zombie reads nil.
+        context.delete(reel)
+        #expect(clip.leadShot == nil)
+        #expect(clip.leadShots.isEmpty)
+    }
 }

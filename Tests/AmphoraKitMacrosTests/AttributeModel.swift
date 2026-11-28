@@ -75,9 +75,30 @@ enum AttributeSchema: DatabaseSchema {
             attribute("a_mood", .stringAttributeType, defaultValue: ""),
         ]
 
+        // Relationships without inverses, read through a property of their target.
+        let clip = NSEntityDescription()
+        clip.name = "Clip"
+        clip.managedObjectClassName = NSStringFromClass(Clip.self)
+        clip.properties = [
+            attribute("a_id", .stringAttributeType),
+            relationship("r_reel", to: reel, toMany: false),
+            relationship("r_spare", to: reel, toMany: false),
+            relationship("r_reels", to: reel, toMany: true)
+        ]
+
         let model = NSManagedObjectModel()
-        model.entities = [shot, reel, take]
+        model.entities = [shot, reel, take, clip]
         return model
+    }
+
+    private static func relationship(_ name: String, to destination: NSEntityDescription, toMany: Bool) -> NSRelationshipDescription {
+        let relationship = NSRelationshipDescription()
+        relationship.name = name
+        relationship.destinationEntity = destination
+        relationship.maxCount = toMany ? 0 : 1
+        relationship.isOptional = true
+        relationship.deleteRule = .nullifyDeleteRule
+        return relationship
     }
 
     private static func transformable(_ name: String) -> NSAttributeDescription {
@@ -317,6 +338,11 @@ final class Reel: NSManagedObject, IdentifiableDatabaseObject, AccessObserving {
     /// The shots in reel order, zombies removed.
     @Relationship(.sorted) var shots: [Shot]
 
+    /// The first shot in reel order, typed loosely: clips read it through `\Reel.lead`.
+    var lead: NSManagedObject? {
+        shots.first
+    }
+
     /// The columns read through the accessors, in order.
     var accessedColumns: [PartialKeyPath<Columns.Type>] = []
 
@@ -344,6 +370,35 @@ final class Take: NSManagedObject, IdentifiableDatabaseObject {
 
     /// The mood, calm when the column holds none or an unknown value.
     @Attribute(default: Mood.calm) var mood: Mood
+}
+
+/// A clip pointing at reels, exposing their lead shots: relationships read `through:` a key path.
+@objc(AmphoraKitClip)
+@Entity(attributePrefix: "a_", relationshipPrefix: "r_", storageAccess: .private)
+final class Clip: NSManagedObject, IdentifiableDatabaseObject {
+
+    typealias Schema = AttributeSchema
+
+    static var idKey: String { "a_id" }
+
+    /// The identifier.
+    @Attribute(access: .readWrite) var id: String
+
+    /// The lead shot of the reel.
+    @Relationship("r_reel", through: \Reel.lead) var leadShot: Shot?
+
+    /// The lead of the spare reel, exposed as a take: never one, so always `nil`.
+    @Relationship("r_spare", through: \Reel.lead) var spareTake: Take?
+
+    /// The lead shots of the reels, the reels without one left out.
+    @Relationship("r_reels", through: \Reel.lead) var leadShots: [Shot]
+
+    /// Points the clip at reels, the storage being private to the class.
+    func point(at reel: Reel?, spare: Reel? = nil, reels: Set<Reel> = []) {
+        r_reel = reel
+        r_spare = spare
+        r_reels = reels
+    }
 }
 
 /// Codes a chain of framings as comma-joined raw values, an empty one as `nil`.
