@@ -258,4 +258,16 @@ struct HierarchyTests {
 
         #expect(throws: DatabaseError.self) { try HierarchyLens.fetchOrInsert(id: "brand-zeiss", in: context) }
     }
+
+    @Test("insertWithoutLookup inserts the dynamic type, without looking for an existing object")
+    func insertWithoutLookup() throws {
+        let database = try makeDatabase()
+        let context = database.viewContext
+        let lensType: HierarchyDynamicAsset.Type = HierarchyLens.self
+
+        let inserted = try lensType.insertWithoutLookup(id: "lens-unlooked", in: context)
+        #expect(inserted is HierarchyLens)
+        #expect(inserted.a_id == "lens-unlooked")
+        #expect(throws: DatabaseError.self) { try HierarchyAsset.insertWithoutLookup(id: "abstract", in: context) }
+    }
 }

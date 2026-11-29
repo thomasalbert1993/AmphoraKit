@@ -50,6 +50,20 @@ extension IdentifiableDatabaseObject {
         return try insert(id: id, in: context)
     }
 
+    /// Inserts an object with the identifier, then calls `didCreate()`, without looking for an
+    /// existing one — for a caller that knows there is none, having fetched a batch of
+    /// identifiers at once.
+    ///
+    /// - Important: An object already holding the identifier would be duplicated in the context;
+    ///   with a uniqueness constraint on the identifier, the save resolves the conflict through the
+    ///   merge policy.
+    ///
+    /// - Throws: `DatabaseError.abstractEntity` when the entity is abstract.
+    @discardableResult
+    public static func insertWithoutLookup(id: ID, in context: DatabaseContext<Schema>) throws -> Self {
+        try insert(id: id, in: context)
+    }
+
     /// The object with the identifier, inserted with just that identifier — then `didCreate()` —
     /// when there is none.
     ///
