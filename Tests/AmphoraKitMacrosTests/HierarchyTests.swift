@@ -242,4 +242,20 @@ struct HierarchyTests {
         let brandType: HierarchyAsset.Type = HierarchyBrand.self
         #expect(try brandType.create(id: "brand-created", in: context) is HierarchyBrand)
     }
+
+    @Test("fetchOrInsert tells an inserted object from an existing one, and refuses another sub-entity's")
+    func fetchOrInsert() throws {
+        let database = try makeDatabase()
+        let context = database.viewContext
+
+        let existing = try HierarchyLens.fetchOrInsert(id: "lens-pl", in: context)
+        #expect(!existing.inserted)
+        #expect(existing.object.a_mount == "PL")
+
+        let inserted = try HierarchyLens.fetchOrInsert(id: "lens-new", in: context)
+        #expect(inserted.inserted)
+        #expect(try !HierarchyLens.fetchOrInsert(id: "lens-new", in: context).inserted) // the unsaved insert is found
+
+        #expect(throws: DatabaseError.self) { try HierarchyLens.fetchOrInsert(id: "brand-zeiss", in: context) }
+    }
 }

@@ -57,13 +57,24 @@ extension IdentifiableDatabaseObject {
     ///   identifier, `DatabaseError.abstractEntity` when it would insert into an abstract entity,
     ///   or the fetch error.
     public static func fetchOrCreate(id: ID, in context: DatabaseContext<Schema>) throws -> Self {
+        try fetchOrInsert(id: id, in: context).object
+    }
+
+    /// The object with the identifier, inserted when there is none, as `fetchOrCreate(id:in:)`,
+    /// telling which: one fetch where `fetchFirstOrNil(id:in:)` then `create(id:in:)` take two —
+    /// for a caller that treats an existing object differently.
+    ///
+    /// - Returns: The object, and whether it was inserted.
+    ///
+    /// - Throws: As `fetchOrCreate(id:in:)`.
+    public static func fetchOrInsert(id: ID, in context: DatabaseContext<Schema>) throws -> (object: Self, inserted: Bool) {
         if let existing = try objectInHierarchy(id: id, in: context) {
             guard let object = existing as? Self else {
                 throw DatabaseError.alreadyExists(entity: existing.entity.name ?? entityName, id: String(describing: id))
             }
-            return object
+            return (object, false)
         }
-        return try insert(id: id, in: context)
+        return (try insert(id: id, in: context), true)
     }
 
     /// The object holding the identifier anywhere in the entity's hierarchy, the root's
