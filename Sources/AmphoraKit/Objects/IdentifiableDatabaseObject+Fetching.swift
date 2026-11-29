@@ -83,7 +83,9 @@ extension IdentifiableDatabaseObject {
     /// - Throws: As `fetchOrCreate(id:in:)`.
     public static func fetchOrInsert(id: ID, in context: DatabaseContext<Schema>) throws -> (object: Self, inserted: Bool) {
         if let existing = try objectInHierarchy(id: id, in: context) {
-            guard let object = existing as? Self else {
+            // Of `self`, the dynamic type: called through a metatype (`let type: Entry.Type = GearEntry.self`),
+            // `as? Self` would accept any object of the parent
+            guard existing.isKind(of: self), let object = existing as? Self else {
                 throw DatabaseError.alreadyExists(entity: existing.entity.name ?? entityName, id: String(describing: id))
             }
             return (object, false)

@@ -270,4 +270,16 @@ struct HierarchyTests {
         #expect(inserted.a_id == "lens-unlooked")
         #expect(throws: DatabaseError.self) { try HierarchyAsset.insertWithoutLookup(id: "abstract", in: context) }
     }
+
+    @Test("fetchOrInsert through a parent's metatype refuses an object of another sub-entity")
+    func fetchOrInsertThroughParentMetatype() throws {
+        let database = try makeDatabase()
+        let context = database.viewContext
+        let brandType: HierarchyAsset.Type = HierarchyBrand.self
+
+        // "lens-pl" is a lens: a HierarchyAsset, but not a HierarchyBrand
+        #expect(throws: DatabaseError.self) { try brandType.fetchOrInsert(id: "lens-pl", in: context) }
+        #expect(throws: DatabaseError.self) { try brandType.fetchOrCreate(id: "lens-pl", in: context) }
+        #expect(try brandType.fetchOrInsert(id: "brand-zeiss", in: context).object is HierarchyBrand)
+    }
 }
