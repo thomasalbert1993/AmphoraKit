@@ -210,7 +210,9 @@ final class Note: NSManagedObject, IdentifiableDatabaseObject {
   `.tags(tags)` — for one object;
 - `Note.Columns`: one `Column` per attribute and relationship, its storage key and stored type
   (`Note.Columns.order: Column<Note, Int32>`, `Note.Columns.cue: Column<Note, Cue?>`); generic
-  APIs take key paths into it, their root inferred: `\.order`;
+  APIs take key paths into it, their root inferred: `\.order`. In a hierarchy, a sub-entity's
+  `Columns` inherits its parent's (`\Lens.Columns.Type.name`), and a final entity's lists every
+  column, its parent's included, as `allColumns`;
 - static fields for the expression form and the column names: `Note.order > 2`, `Note.order.key`
   (`"a_sortOrder"`).
 - `note.stored`: the same columns read on one object in their stored form — `note.stored.kind`
@@ -251,6 +253,32 @@ func willAccess(_ column: PartialKeyPath<Columns.Type>) {
 The call is picked at compile time, so an entity that doesn't conform pays nothing. Reads
 through `stored`, the queries and the setters aren't observed. A sub-entity's accessors name its
 own `Columns`, so they don't reach a hook its parent declares.
+
+### Fake objects in tests
+
+An entity conforming to `FakeProviding` inserts objects with only the values a test gives, the
+others filled by the entity — asked for the columns left out only, so a required relation isn't
+created when the test passes one:
+
+```swift
+extension Lens: FakeProviding {
+    static func fakeID() -> String { UUID().uuidString }
+
+    static func fakeValue(for column: PartialKeyPath<Columns.Type>, in context: DatabaseContext<Schema>) throws -> Assignment? {
+        switch column {
+        case \.name: .name("Lens")                  // declared by Asset, the parent
+        case \.brand: .brand(try Brand.fake(in: context))
+        default: nil
+        }
+    }
+}
+
+let lens = try Lens.fake([.mount("PL")], in: context)
+let lenses = try Lens.fakes(count: 10, in: context) { index in [.mount(index.isMultiple(of: 2) ? "PL" : "EF")] }
+```
+
+A sub-entity conforms with its own `Columns` and `Assignment`, its parent's columns included;
+only a final entity can conform.
 
 ### One prefix for both
 

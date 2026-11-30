@@ -16,6 +16,8 @@ import CoreData
 ///   `update(with:)` on one object: `[.order(3), .folder(folder)]`;
 /// - `enum Columns` with one static `Column` per attribute and relationship, coded ones included,
 ///   typed by the storage type, for the code that copies stored values as is: `Note.Columns.kind`;
+///   a class in a hierarchy, a sub-entity's inheriting its parent's (`\Lens.Columns.Type.name`);
+///   a final entity's lists them all, its parent's included, as `allColumns` (`ColumnListing`);
 /// - `struct StoredValues` and `var stored`, the same columns read in their stored form on one
 ///   object: `note.stored.kind` is the raw `String`, `note.stored.cue` the relationship as Core
 ///   Data holds it, zombie or not;
