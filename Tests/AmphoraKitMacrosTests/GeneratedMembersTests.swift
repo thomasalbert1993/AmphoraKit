@@ -99,6 +99,9 @@ struct GeneratedMembersTests {
 
         let inInbox = try MacroItem.count(matching: .folder(.name("Inbox")), in: context)
         #expect(inInbox == 2)
+        let inbox = try #require(MacroFolder.fetchFirstOrNil(matching: .name("Inbox"), in: context))
+        let inInboxByObject = try MacroItem.count(matching: .folder(inbox), in: context)
+        #expect(inInboxByObject == 2)
         let orphans = try MacroItem.count(matching: .folder(.isNil), in: context)
         #expect(orphans == 1)
         let orphansByField = try MacroItem.count(matching: MacroItem.folder == nil, in: context)

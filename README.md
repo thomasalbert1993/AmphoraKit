@@ -201,7 +201,8 @@ final class Note: NSManagedObject, IdentifiableDatabaseObject {
 `@Entity` then generates, from these declarations:
 
 - `Note.Query`: `.text(_:)` taking a value or a `Match<String>`, `.order(_:)` typed `Int`, `.kind(_:)`
-  typed `Kind`, `.cue(_:)` taking a `Match<Cue?>` or a `Cue.Query`, `.tags(_:)` taking a
+  typed `Kind`, `.cue(_:)` taking a `Cue?` (the object itself, in the queried context), a
+  `Match<Cue?>` or a `Cue.Query`, `.tags(_:)` taking a
   `CollectionMatch<Tag>`;
 - `Note.Sort`: `.text`, `.order`, `.kind`;
 - `Note.AttributeAssignment`: `.text("x")`, `.order(3)`, `.kind(.marker)`, each encoded to its

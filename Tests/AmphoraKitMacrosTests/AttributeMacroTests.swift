@@ -88,6 +88,9 @@ final class AttributeMacroTests: XCTestCase {
                     static func reel(_ match: AmphoraKit.Match<Reel?>) -> Query {
                         .init(.match("r_reel", match))
                     }
+                    static func reel(_ target: Reel?) -> Query {
+                        .reel(.equal(target))
+                    }
                     static func reel(_ query: Reel.Query) -> Query {
                         .init(.relation("r_reel", query.expression))
                     }

@@ -162,6 +162,7 @@ public final class TestItem: NSManagedObject, IdentifiableDatabaseObject {
         public static func position(_ match: Match<Position?>) -> Query { .init(.match("positionRaw", match)) }
         public static func position(_ value: Position?) -> Query { .position(.equal(value)) }
         public static func folder(_ match: Match<TestFolder?>) -> Query { .init(.match("folder", match)) }
+        public static func folder(_ target: TestFolder?) -> Query { .folder(.equal(target)) }
         public static func folder(_ query: TestFolder.Query) -> Query { .init(.relation("folder", query.expression)) }
     }
 

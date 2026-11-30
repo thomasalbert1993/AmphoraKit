@@ -443,6 +443,9 @@ struct EntityModel {
                 \(docLines)    \(access)static func \(property.domainName)(_ match: AmphoraKit.Match<\(storageType)>) -> \(queryType) {
                         .init(.match("\(property.storageName)", match))
                     }
+                \(docLines)    \(access)static func \(property.domainName)(_ target: \(storageType)) -> \(queryType) {
+                        .\(property.domainName)(.equal(target))
+                    }
                 \(docLines)    \(access)static func \(property.domainName)(_ query: \(target).Query) -> \(queryType) {
                         .init(.relation("\(property.storageName)", query.expression))
                     }

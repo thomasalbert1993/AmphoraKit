@@ -91,6 +91,9 @@ final class EntityMacroTests: XCTestCase {
                     public static func cue(_ match: AmphoraKit.Match<Cue?>) -> Query {
                         .init(.match("r_cue", match))
                     }
+                    public static func cue(_ target: Cue?) -> Query {
+                        .cue(.equal(target))
+                    }
                     public static func cue(_ query: Cue.Query) -> Query {
                         .init(.relation("r_cue", query.expression))
                     }
@@ -922,6 +925,9 @@ final class EntityMacroTests: XCTestCase {
                     static func brand(_ match: AmphoraKit.Match<Brand?>) -> Self {
                         .init(.match("r_brand", match))
                     }
+                    static func brand(_ target: Brand?) -> Self {
+                        .brand(.equal(target))
+                    }
                     static func brand(_ query: Brand.Query) -> Self {
                         .init(.relation("r_brand", query.expression))
                     }
@@ -1287,6 +1293,9 @@ final class EntityMacroTests: XCTestCase {
                     }
                     static func brand(_ match: AmphoraKit.Match<Brand?>) -> Query {
                         .init(.match("cd_brand", match))
+                    }
+                    static func brand(_ target: Brand?) -> Query {
+                        .brand(.equal(target))
                     }
                     static func brand(_ query: Brand.Query) -> Query {
                         .init(.relation("cd_brand", query.expression))
