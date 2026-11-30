@@ -24,6 +24,19 @@ struct FakeProvidingTests {
         #expect(HierarchyMemo.Columns.allColumns == [\.id, \.text, \.deletedAt])
     }
 
+    @Test("a sub-entity's faker takes its ancestors' columns, the chain staying the sub-entity's")
+    func fakerInheritsTheAncestors() {
+        let faker: HierarchyLens.Faker = HierarchyLens.Faker().name("Supreme").mount("PL").provider("rental")
+        #expect(faker.valueProviders.map(\.storageKey) == ["a_name", "a_mount", "a_provider"])
+    }
+
+    @Test("a column set twice keeps its last value, at its first place")
+    func fakerReplacesAValue() throws {
+        let faker = HierarchyMemo.Faker().text("first").deletedAt(nil).text("second")
+        #expect(faker.valueProviders.map(\.storageKey) == ["a_text", "a_deletedAt"])
+        #expect(try faker.valueProviders[0].value() as? String == "second")
+    }
+
     @Test("the columns left out get their fake value, an ancestor's and a relation's included")
     func missingColumnsAreFilled() throws {
         let database = try makeDatabase()
@@ -74,14 +87,12 @@ extension HierarchyLens: FakeProviding {
         "lens-\(UUID().uuidString)"
     }
 
-    static func fakeValue(for column: PartialKeyPath<Columns.Type>, in context: DatabaseContext<HierarchySchema>) throws -> Assignment? {
-        switch column {
-        case \.name: .name("Fake lens")
-        case \.provider: .provider("rental")
-        case \.mount: .mount("PL")
-        case \.brand: .brand(try HierarchyBrand.fake(in: context))
-        default: nil
-        }
+    static func faker(in context: DatabaseContext<HierarchySchema>) -> Faker {
+        Faker()
+            .name("Fake lens")
+            .provider("rental")
+            .mount("PL")
+            .brand(try HierarchyBrand.fake(in: context))
     }
 }
 
@@ -91,12 +102,10 @@ extension HierarchyBrand: FakeProviding {
         "brand-\(UUID().uuidString)"
     }
 
-    static func fakeValue(for column: PartialKeyPath<Columns.Type>, in context: DatabaseContext<HierarchySchema>) throws -> Assignment? {
-        switch column {
-        case \.name: .name("Fake brand")
-        case \.label: .label("FAKE")
-        default: nil
-        }
+    static func faker(in context: DatabaseContext<HierarchySchema>) -> Faker {
+        Faker()
+            .name("Fake brand")
+            .label("FAKE")
     }
 }
 
@@ -106,7 +115,7 @@ extension HierarchyMemo: FakeProviding {
         "memo-\(UUID().uuidString)"
     }
 
-    static func fakeValue(for column: PartialKeyPath<Columns.Type>, in context: DatabaseContext<HierarchySchema>) throws -> Assignment? {
-        nil
+    static func faker(in context: DatabaseContext<HierarchySchema>) -> Faker {
+        Faker()
     }
 }

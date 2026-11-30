@@ -257,19 +257,18 @@ own `Columns`, so they don't reach a hook its parent declares.
 ### Fake objects in tests
 
 An entity conforming to `FakeProviding` inserts objects with only the values a test gives, the
-others filled by the entity — asked for the columns left out only, so a required relation isn't
-created when the test passes one:
+others filled by the entity's `Faker`, which `@Entity` generates: one method per column, taking
+the column's type as an autoclosure, evaluated for the columns left out only — a required
+relation isn't created when the test passes one:
 
 ```swift
 extension Lens: FakeProviding {
     static func fakeID() -> String { UUID().uuidString }
 
-    static func fakeValue(for column: PartialKeyPath<Columns.Type>, in context: DatabaseContext<Schema>) throws -> Assignment? {
-        switch column {
-        case \.name: .name("Lens")                  // declared by Asset, the parent
-        case \.brand: .brand(try Brand.fake(in: context))
-        default: nil
-        }
+    static func faker(in context: DatabaseContext<Schema>) -> Faker {
+        Faker()
+            .name("Lens")                           // declared by Asset, the parent
+            .brand(try Brand.fake(in: context))
     }
 }
 
@@ -277,8 +276,8 @@ let lens = try Lens.fake([.mount("PL")], in: context)
 let lenses = try Lens.fakes(count: 10, in: context) { index in [.mount(index.isMultiple(of: 2) ? "PL" : "EF")] }
 ```
 
-A sub-entity conforms with its own `Columns` and `Assignment`, its parent's columns included;
-only a final entity can conform.
+A sub-entity's `Faker` inherits its parent's, its methods returning `Self`, and its assignments
+are its own (`FakeAssignment`); only a final entity can conform.
 
 ### One prefix for both
 

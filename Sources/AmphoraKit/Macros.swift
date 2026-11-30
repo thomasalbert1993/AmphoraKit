@@ -21,6 +21,10 @@ import CoreData
 /// - `struct StoredValues` and `var stored`, the same columns read in their stored form on one
 ///   object: `note.stored.kind` is the raw `String`, `note.stored.cue` the relationship as Core
 ///   Data holds it, zombie or not;
+/// - `class Faker: EntityFaker` with one chainable method per `Assignment` member, taking its
+///   value as an autoclosure, for `FakeProviding`: `Faker().order(3).folder(try Folder.fake(in: context))`;
+///   a sub-entity's inheriting its parent's; and on a final entity `typealias FakeAssignment`, its
+///   own `Assignment`;
 /// - the `@NSManaged` storage of every `@Attribute` / `@Relationship` declaration;
 /// - one static `Field` per attribute and to-one relationship, for the expression form of the
 ///   queries: `Note.score > 2 && Note.name == "x"`;
@@ -30,7 +34,7 @@ import CoreData
 /// Attribute names come from `@Stored` declarations when there is one, otherwise from the storage
 /// name with its prefix removed. Types come from `@Stored` declarations when there is one,
 /// otherwise from the storage type. A storage property marked `@StorageOnly` gets nothing; a
-/// nested `Query`, `Sort`, `AttributeAssignment`, `Assignment` or `Columns` the class declares
+/// nested `Query`, `Sort`, `AttributeAssignment`, `Assignment`, `Columns` or `Faker` the class declares
 /// itself is kept.
 ///
 /// - Parameter attributePrefix: The prefix of the attribute storage properties, `"a_"` for `a_text`.
@@ -49,7 +53,7 @@ import CoreData
 /// classes inheriting from its parent's. A sub-entity's `Query` thus has its parent's members too:
 /// `GearItem.Query.brand(_:)` beside the inherited `Asset.Query.name(_:)`.
 ///
-@attached(member, names: named(Query), named(Sort), named(AttributeAssignment), named(Assignment), named(Columns), named(StoredValues), named(stored), arbitrary)
+@attached(member, names: named(Query), named(Sort), named(AttributeAssignment), named(Assignment), named(Columns), named(StoredValues), named(stored), named(Faker), named(FakeAssignment), arbitrary)
 public macro Entity(attributePrefix: String = "", relationshipPrefix: String = "", generatesAccessors: Bool = true, storageAccess: StorageAccess = .internal, parent: NSManagedObject.Type? = nil) = #externalMacro(module: "AmphoraKitMacrosPlugin", type: "EntityMacro")
 
 /// The access of the `@NSManaged` storage `@Entity` writes.
