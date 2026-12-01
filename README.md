@@ -93,6 +93,11 @@ let configuration = DatabaseConfiguration(
 
 - `storeOptions` — history tracking, remote change notifications, file protection, SQLite pragmas —
   apply every time the store is opened, recreations by `clear()` and after a load failure included.
+- `storeOptions.vacuum: .whenFragmented()` rebuilds the store file (SQLite's `VACUUM`) as `setup()`
+  opens it, when its free pages — the space of deleted rows, kept by SQLite rather than given back —
+  exceed 25 % of it and 4 MB (both adjustable), read from its header beforehand. Skipped when the
+  volume lacks room for a copy or another connection holds the file; a failure is logged and the
+  store opens as it is. `.never` by default.
 - `seedStoreURL` is copied in place, with its `-wal` and `-shm`, when the store file doesn't exist,
   and again after every recreation. A failed copy is logged and the store opens empty. Produce
   the seed with `exportStore(to:)`.

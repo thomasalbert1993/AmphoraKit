@@ -78,20 +78,44 @@ public struct DatabaseConfiguration: Sendable {
         /// SQLite pragmas, such as `["journal_mode": "DELETE"]` (`NSSQLitePragmasOption`).
         public var sqlitePragmas: [String: String]
 
+        /// When `setup()` rebuilds the store file before opening it (SQLite's `VACUUM`), to give the
+        /// space of the deleted rows back to the system: SQLite keeps it for later writes, so the
+        /// file never shrinks by itself.
+        public enum Vacuum: Sendable, Hashable {
+
+            /// The file is never rebuilt.
+            case never
+
+            /// The file is rebuilt when its free pages exceed both thresholds, read from its header
+            /// before it opens. The rebuild rewrites the whole file, as the store opens: worth it once
+            /// much was deleted, not at every launch. Skipped when the volume lacks the room for a
+            /// copy of the file or another connection holds it; a failure leaves the file as it is,
+            /// the store opening all the same.
+            ///
+            /// - Parameter minimumFreeRatio: The least share of the file the free pages make up.
+            /// - Parameter minimumFreeBytes: The least free space, in bytes.
+            case whenFragmented(minimumFreeRatio: Double = 0.25, minimumFreeBytes: Int = 4 << 20)
+        }
+
+        /// When the store file is rebuilt as it opens, `.never` by default.
+        public var vacuum: Vacuum
+
         public init(
             persistentHistoryTracking: Bool = false,
             remoteChangeNotifications: Bool = false,
             fileProtection: FileProtectionType? = nil,
-            sqlitePragmas: [String: String] = [:]
+            sqlitePragmas: [String: String] = [:],
+            vacuum: Vacuum = .never
         ) {
             self.persistentHistoryTracking = persistentHistoryTracking
             self.remoteChangeNotifications = remoteChangeNotifications
             self.fileProtection = fileProtection
             self.sqlitePragmas = sqlitePragmas
+            self.vacuum = vacuum
         }
 
         /// The options as store-description keys. Only the options that differ from Core Data's
-        /// defaults are set.
+        /// defaults are set; `vacuum` is decided at each `setup()`, from the file.
         var dictionary: [String: NSObject] {
             var options: [String: NSObject] = [:]
             if persistentHistoryTracking {

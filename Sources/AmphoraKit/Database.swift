@@ -1,4 +1,5 @@
 import CoreData
+import SQLite3
 import Synchronization
 
 /// A Core Data store with serial background queues, a safe `clear()`, and schema-typed contexts.
@@ -79,6 +80,8 @@ public final class Database<Schema: DatabaseSchema>: Sendable {
         if let storeURL = seedableStoreURL, !FileManager.default.fileExists(atPath: storeURL.path) {
             seedStore(at: storeURL)
         }
+
+        vacuumIfNeeded()
 
         nonisolated(unsafe) var loadError: (any Error)?
         persistentContainer.loadPersistentStores { _, error in
@@ -345,6 +348,69 @@ public final class Database<Schema: DatabaseSchema>: Sendable {
         if let addError {
             throw addError
         }
+    }
+
+    /// Rebuilds the store file before it opens, when the configuration's `vacuum` applies to it. A
+    /// failure is logged and leaves the file as it is: the store opens all the same.
+    private func vacuumIfNeeded() {
+        guard case .whenFragmented(let minimumFreeRatio, let minimumFreeBytes) = configuration.storeOptions.vacuum,
+              case .persistent = configuration.storage,
+              let storeURL = storeDescription.url,
+              let fragmentation = StoreFragmentation(storeAt: storeURL),
+              fragmentation.freeRatio >= minimumFreeRatio,
+              fragmentation.freeBytes >= minimumFreeBytes else {
+            return
+        }
+
+        // The rebuild writes a copy of the file before replacing it
+        let availableCapacity = (try? storeURL.deletingLastPathComponent().resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity) ?? 0
+        guard availableCapacity > fragmentation.size * 2 else {
+            configuration.logger?.info("Store not vacuumed: \(Self.megabytes(availableCapacity)) available for \(Self.megabytes(fragmentation.size))")
+            return
+        }
+
+        configuration.logger?.info("Vacuuming the store: \(Self.megabytes(fragmentation.freeBytes)) free of \(Self.megabytes(fragmentation.size))")
+        do {
+            try Self.vacuum(storeAt: storeURL)
+            let size = (try? FileManager.default.attributesOfItem(atPath: storeURL.path)[.size] as? Int) ?? 0 // read again: `URL` caches its resource values
+            configuration.logger?.info("Store vacuumed: \(Self.megabytes(fragmentation.size)) → \(Self.megabytes(size))")
+        }
+        catch {
+            configuration.logger?.error("Failed to vacuum the store, opening it as it is", error)
+        }
+    }
+
+    /// Rebuilds a SQLite file in place (`VACUUM`), its write-ahead log checkpointed and truncated.
+    /// Fails at once when another connection holds the file (an extension sharing it, say).
+    ///
+    /// - Note: Run by SQLite itself, before Core Data opens the file: `NSSQLiteManualVacuumOption`
+    ///   leaves a store in WAL mode as it is.
+    private static func vacuum(storeAt url: URL) throws {
+        var connection: OpaquePointer?
+        defer { sqlite3_close(connection) }
+        guard sqlite3_open_v2(url.path, &connection, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK else {
+            throw vacuumError(connection)
+        }
+        sqlite3_busy_timeout(connection, 0)
+        guard sqlite3_exec(connection, "VACUUM", nil, nil, nil) == SQLITE_OK else {
+            throw vacuumError(connection)
+        }
+        // In WAL mode, the rebuilt file is in the log until checkpointed: blocked by any other connection
+        var logFrames: Int32 = 0
+        var checkpointedFrames: Int32 = 0
+        let checkpoint = sqlite3_wal_checkpoint_v2(connection, nil, SQLITE_CHECKPOINT_TRUNCATE, &logFrames, &checkpointedFrames)
+        guard checkpoint == SQLITE_OK else {
+            throw vacuumError(connection)
+        }
+    }
+
+    private static func vacuumError(_ connection: OpaquePointer?) -> NSError {
+        let message = connection.map { String(cString: sqlite3_errmsg($0)) } ?? "SQLite connection unavailable"
+        return NSError(domain: "AmphoraKit.Vacuum", code: Int(connection.map(sqlite3_errcode) ?? SQLITE_ERROR), userInfo: [NSLocalizedDescriptionKey: message])
+    }
+
+    private static func megabytes(_ bytes: Int) -> String {
+        String(format: "%.1f MB", Double(bytes) / 1_048_576)
     }
 
     /// The store URL when a seed applies to it: a seed is configured and the store is a file.
