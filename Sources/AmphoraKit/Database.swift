@@ -288,6 +288,17 @@ public final class Database<Schema: DatabaseSchema>: Sendable {
 
     static var defaultLabel: Label { "amphorakit.default" }
 
+    /// A background context of the caller's own, tagged with its database and given the background
+    /// merge policy, as the tasks' contexts are — for work alongside another store's task, say: a
+    /// task of a second database resolving this one's objects on its own queue.
+    ///
+    /// - Important: The caller owns it. Its operations run on its queue (`performAndWait`); its
+    ///   objects are read where it is used, by a single task at a time. Unlike a task's context, it
+    ///   isn't waited for by `clear()`: don't keep it beyond the work it serves.
+    public func makeBackgroundContext() -> DatabaseContext<Schema> {
+        newBackgroundContext()
+    }
+
     /// A fresh background context, tagged with its database.
     func newBackgroundContext() -> DatabaseContext<Schema> {
         let context = persistentContainer.newBackgroundContext()

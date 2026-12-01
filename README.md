@@ -101,6 +101,9 @@ let configuration = DatabaseConfiguration(
 - `seedStoreURL` is copied in place, with its `-wal` and `-shm`, when the store file doesn't exist,
   and again after every recreation. A failed copy is logged and the store opens empty. Produce
   the seed with `exportStore(to:)`.
+- `makeBackgroundContext()` gives a background context of the caller's own, tagged and with the
+  background merge policy: for a task of another database resolving this one's objects on its own
+  queue. The caller owns it, and `clear()` doesn't wait for it.
 - `storeDescription` is the description the store opens with, for what needs it:
 
 ```swift
