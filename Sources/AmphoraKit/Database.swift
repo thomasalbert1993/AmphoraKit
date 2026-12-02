@@ -68,12 +68,51 @@ public final class Database<Schema: DatabaseSchema>: Sendable {
 
     /// Opens the store. Idempotent: a second call returns `.loaded` and does nothing.
     ///
+    /// Callable from any isolation context: concurrent calls open the store once, and the view
+    /// context is configured on its own queue (`performAndWait`, inline on the main thread).
+    ///
     /// - Throws: The load error when `loadFailurePolicy` is `.propagate`, or the recreation error
     ///   when `.destroyAndRecreate` fails too; the database is then `notSetUp`.
-    @MainActor
     @discardableResult
     public func setup() throws -> SetupOutcome {
         if state.withLock({ $0.isSetup }) {
+            return .loaded
+        }
+
+        let outcome = try loadStoreOnce()
+
+        // The view context is a main-queue context: configured on its queue, whatever the
+        // caller's. Outside `setupLock`, so a call from the main thread waiting for the lock never
+        // blocks one waiting for the main queue; the configuration is the same on every call.
+        let viewContext = persistentContainer.viewContext
+        let mergePolicy = configuration.viewContextMergePolicy
+        viewContext.performAndWait {
+            viewContext.mergePolicy = mergePolicy.nsMergePolicy
+            viewContext.automaticallyMergesChangesFromParent = true
+            tag(viewContext)
+        }
+
+        state.withLock { $0.isSetup = true }
+        return outcome
+    }
+
+    /// Whether `setup()` succeeded.
+    public var isSetUp: Bool {
+        state.withLock { $0.isSetup }
+    }
+
+    /// The main-queue context.
+    public var viewContext: DatabaseContext<Schema> {
+        DatabaseContext(persistentContainer.viewContext)
+    }
+
+    /// Seeds, vacuums and loads the store, under `setupLock`: a concurrent call waits, then finds
+    /// the store loaded and returns `.loaded`.
+    private func loadStoreOnce() throws -> SetupOutcome {
+        setupLock.lock()
+        defer { setupLock.unlock() }
+
+        if state.withLock({ $0.isStoreLoaded }) {
             return .loaded
         }
 
@@ -101,23 +140,8 @@ public final class Database<Schema: DatabaseSchema>: Sendable {
             }
         }
 
-        let viewContext = persistentContainer.viewContext
-        viewContext.mergePolicy = configuration.viewContextMergePolicy.nsMergePolicy
-        viewContext.automaticallyMergesChangesFromParent = true
-        tag(viewContext)
-
-        state.withLock { $0.isSetup = true }
+        state.withLock { $0.isStoreLoaded = true }
         return outcome
-    }
-
-    /// Whether `setup()` succeeded.
-    public var isSetUp: Bool {
-        state.withLock { $0.isSetup }
-    }
-
-    /// The main-queue context.
-    public var viewContext: DatabaseContext<Schema> {
-        DatabaseContext(persistentContainer.viewContext)
     }
 
 
@@ -272,12 +296,17 @@ public final class Database<Schema: DatabaseSchema>: Sendable {
 
     struct State {
         var isSetup = false
+        /// Whether `setup()` loaded the store; `isSetup` follows once the view context is configured.
+        var isStoreLoaded = false
         var storeEpoch = 0
         /// The queued operations of this database, until they finish: what `clear()` cancels.
         var operations: [ObjectIdentifier: Operation] = [:]
     }
 
     let state = Mutex(State())
+
+    /// Held by `setup()` while it loads the store, so concurrent calls load it once.
+    let setupLock = NSLock()
 
     /// Held by `clear()` while the store is being replaced; taken briefly by every task to enter
     /// the gate, so no task starts on a store about to disappear.

@@ -64,4 +64,37 @@ struct SetupTests {
         try await database.seedItems(["fresh"])
         #expect(try await database.itemCount() == 1)
     }
+
+    @Test("a database set up off the main actor has its view context configured and tagged")
+    nonisolated func setupOffMainActor() async throws {
+        let database = TestDatabase.ephemeral(name: "OffMain")
+        _ = try await Task.detached { try database.setup() }.value
+        #expect(database.isSetUp)
+        try await database.seedItems(["merged"])
+        await MainActor.run {
+            let viewContext = database.persistentContainer.viewContext
+            #expect(viewContext.automaticallyMergesChangesFromParent)
+            #expect(database.viewContext.database === database)
+        }
+    }
+
+    @Test("concurrent setups load the store once, every call returning once it is usable")
+    nonisolated func concurrentSetups() async throws {
+        let database = TestDatabase.ephemeral(name: "Concurrent")
+        let outcomes = try await withThrowingTaskGroup(of: SetupOutcome.self) { group in
+            for _ in 0..<8 {
+                group.addTask {
+                    let outcome = try database.setup()
+                    #expect(database.isSetUp)
+                    return outcome
+                }
+            }
+            group.addTask { @MainActor in try database.setup() }
+            return try await group.reduce(into: []) { $0.append($1) }
+        }
+        #expect(outcomes.count == 9)
+        #expect(database.persistentContainer.persistentStoreCoordinator.persistentStores.count == 1)
+        try await database.seedItems(["a"])
+        #expect(try await database.itemCount() == 1)
+    }
 }
